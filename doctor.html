@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital HIS: Doctor CPOE Order Entry</title>
+    <!-- Modern Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-base: #f1f5f9;
+            --bg-surface: #ffffff;
+            --bg-card: #f8fafc;
+            --border-color: rgba(148, 163, 184, 0.2);
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            
+            --accent-primary: #0284c7; /* Clinical light blue */
+            --accent-primary-hover: #0369a1;
+            --accent-cyan: #0d9488;
+            --accent-emerald: #16a34a;
+            --accent-rose: #dc2626;
+            --accent-amber: #ea580c;
+            
+            --font-display: 'Outfit', sans-serif;
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'Fira Code', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            background-image: 
+                radial-gradient(at 10% 10%, rgba(2, 132, 199, 0.06) 0px, transparent 50%),
+                radial-gradient(at 90% 90%, rgba(13, 148, 136, 0.05) 0px, transparent 50%);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            padding: 2rem;
+            min-height: 100vh;
+        }
+
+        .dashboard-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Header Style */
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1.5rem;
+        }
+
+        .brand-section h1 {
+            font-family: var(--font-display);
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 50%, #0d9488 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-section p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 0.2rem;
+        }
+
+        .doctor-badge {
+            background: rgba(2, 132, 199, 0.08);
+            border: 1px solid rgba(2, 132, 199, 0.25);
+            color: #0284c7;
+            padding: 0.6rem 1.2rem;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .doctor-icon {
+            font-size: 1.2rem;
+        }
+
+        /* Form Grid */
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .layout-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 25px rgba(148, 163, 184, 0.12);
+        }
+
+        .panel-card h2 {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--accent-primary);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .form-group.full-width {
+            grid-column: span 2;
+        }
+
+        label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select,
+        textarea {
+            width: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            color: var(--text-primary);
+            padding: 0.75rem 1rem;
+            font-family: var(--font-sans);
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 8px rgba(2, 132, 199, 0.25);
+        }
+
+        /* Medication Builder Card */
+        .medication-builder {
+            background: rgba(148, 163, 184, 0.04);
+            border: 1px dashed var(--border-color);
+            border-radius: 14px;
+            padding: 1.25rem;
+            margin-top: 1rem;
+        }
+
+        .medication-builder h3 {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            color: var(--accent-cyan);
+            font-family: var(--font-display);
+        }
+
+        .calc-box {
+            background: rgba(245, 158, 11, 0.08);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            color: var(--accent-amber);
+            border-radius: 10px;
+            padding: 0.75rem;
+            margin-top: 0.5rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .calc-number {
+            font-family: var(--font-mono);
+            font-size: 1.15rem;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem 1.5rem;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+            font-family: var(--font-sans);
+        }
+
+        .btn-primary {
+            background-color: var(--accent-primary);
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: var(--accent-primary-hover);
+        }
+
+        .btn-emerald {
+            background-color: var(--accent-emerald);
+            color: white;
+            width: 100%;
+            font-size: 1rem;
+        }
+        .btn-emerald:hover {
+            opacity: 0.9;
+        }
+
+        .btn-secondary {
+            background: rgba(148, 163, 184, 0.08);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            width: 100%;
+        }
+        .btn-secondary:hover {
+            background: rgba(148, 163, 184, 0.15);
+        }
+
+        /* Rx Preview Table */
+        .rx-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .rx-table th, .rx-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.85rem;
+        }
+
+        .rx-table th {
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .rx-table td.qty-col {
+            font-family: var(--font-mono);
+            color: var(--accent-amber);
+            font-weight: 600;
+        }
+
+        .btn-remove {
+            background: none;
+            border: none;
+            color: var(--accent-rose);
+            cursor: pointer;
+            font-size: 1.1rem;
+        }
+
+        .no-meds-placeholder {
+            color: var(--text-secondary);
+            text-align: center;
+            padding: 2rem;
+            font-style: italic;
+        }
+
+        .action-container {
+            margin-top: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .navbar-links {
+            margin-top: 2rem;
+            text-align: center;
+            border-top: 1px solid var(--border-color);
+            padding-top: 1.5rem;
+        }
+
+        .navbar-links a {
+            color: var(--accent-cyan);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .navbar-links a:hover {
+            text-decoration: underline;
+        }
+
+        /* Alert Box */
+        .popup-alert {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--accent-emerald);
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(148, 163, 184, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            z-index: 100;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(120%); }
+            to { transform: translateX(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        
+        <header class="app-header">
+            <div class="brand-section">
+                <h1>HIS: Doctor Order Entry</h1>
+                <p>Hospital Clinical Portal (CPOE) for Outpatients</p>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <a href="/" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; background: rgba(2, 132, 199, 0.1); border: 1px solid rgba(2, 132, 199, 0.3); border-radius: 8px; color: var(--accent-primary); font-size: 0.85rem; font-weight: bold; text-decoration: none;">
+                    💊 สลับไปหน้าห้องจ่ายยา (Pharmacy Portal)
+                </a>
+                <div class="doctor-badge">
+                    <span class="doctor-icon">🩺</span>
+                    <span>นพ.สมชาย รักรักษา (MD)</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="layout-grid">
+            
+            <!-- Left Side: Patient & Diagnosis Input -->
+            <section class="panel-card">
+                <h2>1. Patient Demographics & Diagnosis</h2>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="patient-hn">Hospital Number (HN)</label>
+                        <input type="text" id="patient-hn" readonly style="color: var(--accent-cyan); font-family: var(--font-mono); font-weight: bold;">
+                    </div>
+                    <div class="form-group" style="justify-content: flex-end;">
+                        <button type="button" class="btn btn-secondary" onclick="generateNewHn()" style="height: 42px;">Gen New HN</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="patient-name">Patient Name (ชื่อผู้ป่วย)</label>
+                    <input type="text" id="patient-name" placeholder="e.g. สมศรี สมความสุข">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="patient-age">Age (อายุ - ปี)</label>
+                        <input type="number" id="patient-age" value="35" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="patient-weight">Weight (น้ำหนัก - กิโลกรัม)</label>
+                        <input type="number" id="patient-weight" value="62" min="1">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="diagnosis">Diagnosis (การวินิจฉัยโรค)</label>
+                    <textarea id="diagnosis" rows="2" placeholder="e.g. Acute Gastritis (โรคกระเพาะอาหารอักเสบเฉียบพลัน)"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="allergies">Drug Allergy (ประวัติการแพ้ยา)</label>
+                    <input type="text" id="allergies" value="None" placeholder="None or specific drug classes e.g. Penicillin">
+                </div>
+            </section>
+
+            <!-- Right Side: Medication Builder & Rx Submission -->
+            <section class="panel-card">
+                <h2>2. Medication Orders</h2>
+                
+                <div class="medication-builder">
+                    <h3>➕ Add Medicine</h3>
+                    
+                    <div class="form-group">
+                        <label for="med-select">Select Drug (ตัวยา)</label>
+                        <select id="med-select" onchange="calculateQty()">
+                            <option value="">-- Choose Drug (เลือกตัวยา) --</option>
+                            <option value="ANTACILPLUS">ANTACILPLUS (แอนตาซิล พลัส)</option>
+                            <option value="BETALOL">BETALOL (เบตาโลล)</option>
+                            <option value="CA-R-BON">CA-R-BON (คาร์บอน)</option>
+                            <option value="CEFLOX 500">CEFLOX 500 (เซฟลอกซ์ 500)</option>
+                            <option value="CLARID">CLARID (คลาริด)</option>
+                            <option value="DOSANAC">DOSANAC (โดซาแนค)</option>
+                            <option value="DOXIN">DOXIN (ดอกซิน)</option>
+                            <option value="FESPA 500">FESPA 500 (เฟสปา 500)</option>
+                            <option value="FORMIN500">FORMIN500 (ฟอร์มิน 500)</option>
+                            <option value="MEFA500">MEFA500 (เมฟา 500)</option>
+                            <option value="PROPYL">PROPYL (โพรพิล)</option>
+                            <option value="RHINOTAPP">RHINOTAPP (ไรโนแทป)</option>
+                            <option value="SIAMIDINE">SIAMIDINE (สยามิดีน)</option>
+                            <option value="STARZINE">STARZINE (สตาร์ซีน)</option>
+                            <option value="TORRENT">TORRENT (ทอร์เรนท์)</option>
+                            <option value="Z-DEEN">Z-DEEN (ซีดีน)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="med-dose">Dose (ขนาดยา)</label>
+                            <select id="med-dose" onchange="calculateQty()">
+                                <option value="1">1 Tablet / Capsule</option>
+                                <option value="2">2 Tablets / Capsules</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="med-route">Route (ช่องทางให้ยา)</label>
+                            <input type="text" id="med-route" value="Oral" readonly>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="med-frequency">Frequency (ความถี่การกิน)</label>
+                        <select id="med-frequency" onchange="calculateQty()">
+                            <option value="4">ทุก 6 ชั่วโมง เมื่อมีอาการ (วันละ 4 ครั้ง)</option>
+                            <option value="3">ทุก 8 ชั่วโมง หลังอาหาร (วันละ 3 ครั้ง)</option>
+                            <option value="2">ทุก 12 ชั่วโมง หลังอาหารเช้า-เย็น (วันละ 2 ครั้ง)</option>
+                            <option value="1">วันละ 1 ครั้ง หลังอาหารเช้า (วันละ 1 ครั้ง)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="med-duration">Duration (จำนวนวันที่ใช้ยา - วัน)</label>
+                        <input type="number" id="med-duration" value="5" min="1" oninput="calculateQty()">
+                    </div>
+
+                    <div class="calc-box">
+                        <span>Calculated Quantity:</span>
+                        <div>
+                            <span class="calc-number" id="calc-qty">0</span>
+                            <span style="font-size: 0.8rem; margin-left: 0.25rem;">Pills</span>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 1rem;">
+                        <button type="button" class="btn btn-primary" onclick="addMedicineToRx()" style="width: 100%;">Add Medicine to List</button>
+                    </div>
+                </div>
+
+                <div style="margin-top: 1.5rem;">
+                    <label>Prescribed Medication List (รายการยาที่แพทย์สั่ง)</label>
+                    <table class="rx-table" id="rx-table">
+                        <thead>
+                            <tr>
+                                <th>Drug</th>
+                                <th>Dose & Frequency</th>
+                                <th>Duration</th>
+                                <th>Qty</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rx-tbody">
+                            <!-- Injected rows -->
+                        </tbody>
+                    </table>
+                    <div class="no-meds-placeholder" id="no-meds-placeholder">No medicines prescribed yet.</div>
+                </div>
+
+                <div class="action-container">
+                    <button type="button" class="btn btn-emerald" id="btn-submit-rx" onclick="submitPrescription()" disabled>
+                        ✍ Sign & Send Prescription
+                    </button>
+                </div>
+            </section>
+
+        </main>
+
+        <footer class="navbar-links">
+            <a href="/" target="_blank">💻 Open Pharmacy Queue & AI Dispenser System (New Tab) ➡️</a>
+        </footer>
+
+    </div>
+
+    <!-- Alert Template -->
+    <div id="alert-container"></div>
+
+    <script src="doctor.js"></script>
+</body>
+</html>

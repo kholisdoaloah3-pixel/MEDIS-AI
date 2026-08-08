@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pill-DE: Dual-Stage AI Prescription Verification System</title>
+    <meta name="description" content="AI-Assisted double checking system for pharmacists using packaging classification, semantic matching, and pill counting.">
+    <meta name="referrer" content="no-referrer">
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-logo">
+                <span class="logo-icon">💊</span>
+                <div class="logo-text">
+                    <h1>Pill-DE System</h1>
+                    <p>Dual-Stage AI Prescription Check</p>
+                </div>
+            </div>
+            <div class="header-status-group">
+                <a href="/ocr.html" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 8px; color: #38bdf8; font-size: 0.85rem; font-weight: bold; text-decoration: none; transition: all 0.2s;">
+                    🔍 โปรแกรม OCR ธรรมดา
+                </a>
+                <a href="/doctor.html" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; background: rgba(99, 102, 241, 0.18); border: 1px solid rgba(99, 102, 241, 0.4); border-radius: 8px; color: #a5b4fc; font-size: 0.85rem; font-weight: bold; text-decoration: none; transition: all 0.2s;">
+                    🩺 หน้าแพทย์สั่งยา
+                </a>
+                <div class="model-status-chip">
+                    <span class="chip-label">Step 1 (OCR):</span>
+                    <span class="status-indicator id-status" id="status-model-1">Ready</span>
+                </div>
+                <div class="model-status-chip">
+                    <span class="chip-label">Step 2 (pill-DE):</span>
+                    <span class="status-indicator id-status" id="status-model-2">Loading...</span>
+                </div>
+                <div class="model-status-chip">
+                    <span class="chip-label">LED Ring:</span>
+                    <span class="status-indicator id-status" id="status-led">Ready</span>
+                </div>
+                <button id="btn-open-settings" class="btn-icon-only" title="Gemini API Settings">🔑</button>
+            </div>
+        </header>
+
+        <!-- Main Layout Grid -->
+        <main class="app-main-grid">
+            <!-- Left Panel: Pharmacist Control Panel & Queue -->
+            <aside class="pharmacist-panel">
+                <!-- Section 1: Input Prescription Link -->
+                <section class="control-card">
+                    <h2>1. Pharmacy HIS Terminal</h2>
+                    <p class="section-desc">Outpatient Dispensary Station</p>
+                    
+                    <div style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                        <a href="/doctor.html" target="_blank" class="btn btn-secondary btn-full-width" style="text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 45px; background: rgba(99, 102, 241, 0.08); border-color: rgba(99,102,241,0.3); color: #a5b4fc; font-weight: bold;">
+                            🩺 Open Doctor CPOE Panel (สั่งยา) ➡️
+                        </a>
+                        <p style="font-size: 0.75rem; color: var(--text-secondary); text-align: center;">
+                            *เปิดแผงควบคุมแพทย์เพื่อสั่งยาคนใหม่เข้าระบบคิวแบบเรียลไทม์
+                        </p>
+                    </div>
+                </section>
+
+                <!-- Section 2: FIFO Queue -->
+                <section class="control-card flex-grow-card">
+                    <h2>Pharmacy Wait Queue</h2>
+                    <p class="section-desc">Real-time outpatient HIS queue</p>
+                    
+                    <div class="queue-list-wrapper">
+                        <table class="queue-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>HN / Patient</th>
+                                    <th>Prescribed Medicines</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="queue-tbody">
+                                <tr class="empty-queue-row">
+                                    <td colspan="5">Queue is empty. Awaiting doctor prescriptions.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </aside>
+
+            <!-- Right Panel: Assistant Camera & AI Check Space -->
+            <article class="assistant-panel">
+                <section class="workspace-card">
+                    <div class="workspace-header">
+                        <h2>2. Assistant Verification Workspace</h2>
+                        <div class="camera-control" style="display: flex; align-items: center; gap: 0.75rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; background: rgba(15, 23, 42, 0.6); padding: 0.35rem 0.75rem; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.3);">
+                                <label style="color: #38bdf8; font-size: 0.8rem; font-weight: bold; margin: 0;">🔍 AI Zoom:</label>
+                                <button id="btn-zoom-mode" type="button" onclick="toggleZoomMode()" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 6px; padding: 0.2rem 0.6rem; font-size: 0.75rem; font-weight: bold; cursor: pointer; transition: all 0.2s;">
+                                    🤖 AUTO
+                                </button>
+                                <input type="range" id="rng-ai-zoom" min="1.0" max="4.0" step="0.1" value="2.0" style="width: 75px; accent-color: #38bdf8;" title="Camera Zoom Level (1.0x - 4.0x)">
+                                <span id="lbl-ai-zoom-val" style="color: #38bdf8; font-family: monospace; font-size: 0.8rem; font-weight: bold; min-width: 40px;">2.0x</span>
+                            </div>
+                            <select id="camera-select" class="custom-select select-sm">
+                                <option value="">Loading camera feed...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Active Prescription Card -->
+                    <div class="active-job-banner" id="active-job-banner" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        <div class="job-placeholder">No active prescription selected. Click "Process" on a queue item to start.</div>
+                        <div class="job-details" style="display: none; flex-direction: column; width: 100%; gap: 0.75rem;">
+                            <!-- Demographics Line 1 -->
+                            <div style="display: flex; gap: 1.5rem; justify-content: space-between; flex-wrap: wrap; width: 100%;">
+                                <div class="job-meta">
+                                    <span class="patient-label" style="font-size: 0.75rem; color: var(--text-secondary);">PATIENT Name:</span>
+                                    <span class="patient-val" id="active-patient" style="font-size: 1.15rem; font-weight: bold; color: var(--text-primary);">--</span>
+                                </div>
+                                <div class="job-meta">
+                                    <span class="patient-label" style="font-size: 0.75rem; color: var(--text-secondary);">HN:</span>
+                                    <span class="patient-val" id="active-hn" style="font-family: var(--font-mono); font-weight: bold; color: var(--accent-cyan); font-size: 1.1rem;">--</span>
+                                </div>
+                                <div class="job-meta">
+                                    <span class="patient-label" style="font-size: 0.75rem; color: var(--text-secondary);">Age/Weight:</span>
+                                    <span class="patient-val" id="active-age-weight" style="font-size: 1.1rem; color: var(--text-primary);">--</span>
+                                </div>
+                                <div class="job-meta">
+                                    <span class="patient-label" style="font-size: 0.75rem; color: var(--text-secondary);">Allergies (ประวัติแพ้ยา):</span>
+                                    <span class="patient-val" id="active-allergies" style="font-weight: bold; color: var(--accent-rose); font-size: 1.1rem;">--</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Clinical Details Line 2 -->
+                            <div style="display: flex; gap: 1.5rem; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.5rem; width: 100%;">
+                                <div class="job-meta" style="flex: 2;">
+                                    <span class="patient-label" style="font-size: 0.75rem; color: var(--text-secondary);">Diagnosis:</span>
+                                    <span class="patient-val" id="active-diagnosis" style="font-size: 0.9rem; color: var(--text-secondary);">--</span>
+                                </div>
+                                <div class="job-meta" style="flex: 1;">
+                                    <span class="drug-label" style="font-size: 0.75rem; color: var(--text-secondary);">ORDERED DRUG:</span>
+                                    <span class="drug-val" id="active-drug" style="font-size: 1.05rem; color: var(--accent-cyan); font-weight: bold;">--</span>
+                                </div>
+                                <div class="job-meta" style="flex: 0.5;">
+                                    <span class="qty-label" style="font-size: 0.75rem; color: var(--text-secondary);">TARGET QTY:</span>
+                                    <span class="qty-val" id="active-qty" style="font-size: 1.05rem; color: var(--accent-amber); font-weight: bold;">--</span>
+                                </div>
+                            </div>
+
+                            <!-- Clinical Verification Controls Line 3 -->
+                            <div id="clinical-check-card" style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.5rem; padding: 0.75rem; background: rgba(99,102,241,0.06); border: 1px solid rgba(99,102,241,0.15); border-radius: 10px; width: 100%;">
+                                <div style="display: flex; flex-direction: column; gap: 0.2rem;">
+                                    <span style="font-size: 0.75rem; font-weight: bold; color: var(--text-secondary);">Clinical Verification Status:</span>
+                                    <span id="clinical-verification-badge" style="font-size: 0.85rem; font-weight: bold; color: var(--accent-rose);">❌ Unverified (กรุณาตรวจโรคและการแพ้ยา)</span>
+                                </div>
+                                <div style="display: flex; gap: 0.5rem;">
+                                    <button id="btn-verify-prescription" class="btn btn-primary btn-sm" style="background-color: var(--accent-primary); padding: 0.4rem 0.8rem; font-size: 0.8rem; border-radius: 6px; cursor: pointer;">
+                                        ✔ Verify Prescription
+                                    </button>
+                                    <button id="btn-dispense" class="btn btn-emerald btn-sm" style="display: none; background-color: var(--accent-emerald); padding: 0.4rem 0.8rem; font-size: 0.8rem; border-radius: 6px; cursor: pointer;">
+                                        Dispense & Complete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Three-Step wizard tracker -->
+                    <div class="step-tracker" id="step-tracker" style="pointer-events: none;">
+                        <div class="step-node active" id="step-node-1">
+                            <div class="step-number">1</div>
+                            <div class="step-label">Packaging Check</div>
+                        </div>
+                        <div class="step-connector"></div>
+                        <div class="step-node" id="step-node-2">
+                            <div class="step-number">2</div>
+                            <div class="step-label">Pill Counting</div>
+                        </div>
+                        <div class="step-connector"></div>
+                        <div class="step-node" id="step-node-3">
+                            <div class="step-number">3</div>
+                            <div class="step-label">Envelope QR Check</div>
+                        </div>
+                    </div>
+
+                    <!-- Main Video Work Area -->
+                    <div class="scanner-work-area" id="scanner-work-area" style="pointer-events: none;">
+                        <!-- Camera Hardware Controls (1.1 - 1.3 Auto & Manual Controls) -->
+                        <div class="camera-hw-controls" id="camera-hw-controls" style="display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 0.5rem 0.85rem; margin-bottom: 0.75rem; flex-wrap: wrap; font-size: 0.8rem; pointer-events: auto;">
+                            <div style="font-weight: bold; color: #38bdf8; font-size: 0.82rem;">📷 Camera Hardware Controls (1.1-1.3 Auto):</div>
+                            <!-- 1.1 Focus Mode -->
+                            <div class="hw-ctrl-group" style="display: flex; align-items: center; gap: 0.4rem;">
+                                <label style="color: #f8fafc; font-weight: 600;">🔍 Auto Focus:</label>
+                                <input type="checkbox" id="chk-auto-focus" checked style="cursor: pointer; width: 16px; height: 16px; accent-color: #38bdf8;">
+                                <input type="range" id="rng-manual-focus" min="0" max="100" value="50" disabled style="width: 65px; accent-color: #38bdf8;" title="Manual Focus Distance (0%-100%)">
+                                <span id="lbl-focus-val" style="color: #38bdf8; font-family: monospace; font-size: 0.75rem; font-weight: bold;">AUTO</span>
+                            </div>
+
+                            <!-- 1.2 Gain / ISO -->
+                            <div class="hw-ctrl-group" style="display: flex; align-items: center; gap: 0.4rem;">
+                                <label style="color: #f8fafc; font-weight: 600;">🎛️ Gain/ISO:</label>
+                                <input type="range" id="rng-gain" min="0" max="200" value="100" style="width: 75px; accent-color: #38bdf8;" title="Gain/ISO Boost (0%-200%)">
+                                <span id="lbl-gain-val" style="color: #38bdf8; font-family: monospace; font-size: 0.75rem; font-weight: bold;">100%</span>
+                            </div>
+
+                            <!-- 1.3 Exposure Time -->
+                            <div class="hw-ctrl-group" style="display: flex; align-items: center; gap: 0.4rem;">
+                                <label style="color: #f8fafc; font-weight: 600;">⏱️ Auto Exposure:</label>
+                                <input type="checkbox" id="chk-auto-exposure" checked style="cursor: pointer; width: 16px; height: 16px; accent-color: #38bdf8;">
+                                <input type="range" id="rng-manual-exposure" min="-9" max="0" step="0.5" value="-5" disabled style="width: 65px; accent-color: #38bdf8;" title="Manual Exposure Time Log (-9 to 0)">
+                                <span id="lbl-exposure-val" style="color: #38bdf8; font-family: monospace; font-size: 0.75rem; font-weight: bold;">AUTO</span>
+                            </div>
+                        </div>
+
+                        <div class="video-window">
+                            <video id="video-feed" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover; border-radius: 12px;"></video>
+                            
+                            <!-- Bounding box overlay for Step 2 -->
+                            <canvas id="overlay-canvas" width="640" height="480"></canvas>
+                            
+                            <!-- Scanner HUD Bounding Box for Step 1 -->
+                            <div class="scanner-hud" id="scanner-hud">
+                                <div class="scan-target-box">
+                                    <div class="corner top-left"></div>
+                                    <div class="corner top-right"></div>
+                                    <div class="corner bottom-left"></div>
+                                    <div class="corner bottom-right"></div>
+                                    <div class="scanning-line"></div>
+                                </div>
+                                <p class="hud-instruction">Align packaging inside the square</p>
+                            </div>
+                        </div>
+
+                        <div class="controls-row">
+                            <button id="btn-toggle-scan" class="btn btn-primary">
+                                <span class="btn-icon">▶</span> <span class="btn-label">Start Scan</span>
+                            </button>
+                            <button id="btn-capture" class="btn btn-secondary">
+                                <span>📸</span> Snap Frame
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Step Output Cards -->
+                    <div class="step-output-container">
+                        <!-- Step 1 Pane -->
+                        <div class="step-pane" id="pane-step-1" style="display: block;">
+                            <h3>Step 1 Output: Package Identification</h3>
+                            
+                            <div class="pane-split-grid">
+                                <div class="classification-output">
+                                    <label class="block-label">Scanned Packaging Label</label>
+                                    <div class="detected-label-box" id="step1-scanned-box">
+                                        <h3 id="step1-label-name">Scanning...</h3>
+                                        <p id="step1-confidence">Confidence: --%</p>
+                                        <div style="margin-top: 0.5rem; padding-top: 0.4rem; border-top: 1px dashed rgba(255,255,255,0.15);">
+                                            <span style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">🔍 ข้อความที่ OCR อ่านได้จากกล้อง:</span>
+                                            <p id="step1-raw-ocr" style="margin-top: 0.2rem; font-size: 0.85rem; font-weight: 600; color: #38bdf8; word-break: break-word;">-</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="llm-report-output">
+                                    <label class="block-label">AI Open Chat (Gemini Verification)</label>
+                                    
+                                    <!-- LLM Loader -->
+                                    <div class="llm-loading-card" id="llm-loader" style="display: none;">
+                                        <div class="spinner"></div>
+                                        <p>Analyzing prescription matches & warnings...</p>
+                                    </div>
+
+                                    <!-- LLM Results -->
+                                    <div class="llm-report-card" id="llm-report-card" style="display: none;">
+                                        <div class="report-header">
+                                            <span class="match-badge" id="llm-match-badge">--</span>
+                                            <span class="safety-badge" id="llm-safety-badge">--</span>
+                                        </div>
+                                        <div class="report-body">
+                                            <div class="report-section">
+                                                <strong>เปรียบเทียบคำสั่งยา:</strong>
+                                                <p id="llm-report-match-reason">--</p>
+                                            </div>
+                                            <div class="report-section">
+                                                <strong>ตัวยาสำคัญ (Active Ingredients):</strong>
+                                                <p id="llm-report-ingredients">--</p>
+                                            </div>
+                                            <div class="report-section">
+                                                <strong>สรรพคุณและวิธีใช้ (Benefits):</strong>
+                                                <p id="llm-report-benefits">--</p>
+                                            </div>
+                                            <div class="report-section warning-section">
+                                                <strong>⚠️ คำเตือนความปลอดภัย (Warnings):</strong>
+                                                <p id="llm-report-warnings">--</p>
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Actions -->
+                                        <div class="report-actions">
+                                            <button id="btn-next-step" type="button" class="btn btn-success btn-full-width" onclick="transitionToStep2()">
+                                                Proceed to Step 2: Pill Count ➡️
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 2 Pane -->
+                        <div class="step-pane" id="pane-step-2" style="display: none;">
+                            <h3>Step 2 Output: Pill Counter</h3>
+                            
+                            <div class="count-dashboard-grid">
+                                <div class="count-display-box" id="count-status-box">
+                                    <div class="count-numbers">
+                                        <span class="count-current" id="count-current">0</span>
+                                        <span class="count-slash">/</span>
+                                        <span class="count-target" id="count-target">5</span>
+                                    </div>
+                                    <p class="count-label">Pills Counted</p>
+                                </div>
+
+                                <div class="count-feedback-box">
+                                    <div class="count-status-alert" id="count-status-alert">
+                                        <h3 id="count-alert-title">Initializing Count...</h3>
+                                        <p id="count-alert-desc">Place pills inside camera tray.</p>
+                                    </div>
+                                    
+                                    <!-- Auto-Confirm Toggle and Manual Confirm Action -->
+                                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem;">
+                                        <input type="checkbox" id="chk-auto-confirm" checked style="cursor: pointer; width: 16px; height: 16px;">
+                                        <label for="chk-auto-confirm" style="cursor: pointer; text-transform: none; font-size: 0.8rem; font-weight: normal; color: var(--text-secondary);">Auto-confirm (ยืนยันอัตโนมัติเมื่อครบ 3 วินาที)</label>
+                                    </div>
+                                    <button id="btn-confirm-count" class="btn btn-success btn-full-width" style="display: none; margin-top: 0.5rem;">
+                                        <span>✔</span> Confirm & Log Medicine (ยืนยันจัดยา)
+                                    </button>
+                                    
+                                    <!-- Auto Complete Progress -->
+                                    <div class="auto-complete-progress-bar" id="auto-pass-progress-container" style="display: none; margin-top: 0.5rem;">
+                                        <div class="auto-complete-label">Completing order in <span id="auto-pass-timer">3</span>s...</div>
+                                        <div class="progress-bar-bg">
+                                            <div class="progress-bar-fill progress-success" id="auto-pass-progress-fill" style="width: 100%;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                        </div>
+
+                        <!-- Step 3 Pane -->
+                        <div class="step-pane" id="pane-step-3" style="display: none;">
+                            <h3>Step 3 Output: Envelope QR Verification</h3>
+                            
+                            <div class="pane-split-grid">
+                                <!-- QR Code Box -->
+                                <div class="detected-label-box" id="step3-qr-box" style="min-height: 140px; display: flex; flex-direction: column; justify-content: center;">
+                                    <span class="block-label">สแกนพบคิวอาร์โค้ด:</span>
+                                    <h3 id="step3-qr-data" style="word-break: break-all; font-size: 1.1rem; font-family: var(--font-mono); color: var(--accent-cyan); margin-bottom: 0.5rem;">Waiting for QR...</h3>
+                                    <div id="step3-qr-drug-row" style="display: none; font-size: 0.95rem; font-weight: bold; color: var(--accent-rose); border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.5rem; text-align: left;">
+                                        🚫 สแกนเจอเป็นซองของยา: <span id="step3-qr-detected-drug-name" style="text-decoration: underline;">--</span>
+                                    </div>
+                                </div>
+
+                                <div class="llm-feedback-box">
+                                    <!-- LLM Loader -->
+                                    <div class="llm-loading-card" id="llm-qr-loader" style="display: none;">
+                                        <div class="spinner"></div>
+                                        <p>Analyzing QR envelope matches & instructions...</p>
+                                    </div>
+
+                                    <!-- LLM QR Verification Results -->
+                                    <div class="llm-report-card" id="llm-qr-report-card" style="display: none;">
+                                        <div class="report-header">
+                                            <span class="match-badge" id="llm-qr-match-badge">--</span>
+                                            <span class="safety-badge" id="llm-qr-safety-badge">--</span>
+                                        </div>
+                                        <div class="report-body" style="text-align: left; display: flex; flex-direction: column; gap: 0.75rem;">
+                                            <div class="report-section">
+                                                <strong>วิเคราะห์ผลซองยา:</strong>
+                                                <p id="llm-qr-match-reason">--</p>
+                                            </div>
+                                            <div class="report-section">
+                                                <strong>คำแนะนำการทานยาบนซอง:</strong>
+                                                <p id="llm-qr-usage-instructions">--</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Step 3 Standalone Prominent 5s Countdown Progress Banner -->
+                                    <div class="auto-complete-progress-bar" id="qr-auto-pass-container" style="display: none; margin-top: 1rem; padding: 0.85rem; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 12px; text-align: center;">
+                                        <div class="auto-complete-label" style="font-weight: bold; color: #10b981; font-size: 1rem; margin-bottom: 0.5rem;">
+                                            ⏳ ตรวจสอบสำเร็จ! กำลังเปลี่ยนไปรายการยาถัดไปในคิวในอีก <span id="qr-auto-pass-timer" style="font-family: var(--font-mono); font-size: 1.5rem; color: #38bdf8; font-weight: 800; padding: 0 0.3rem;">5</span> วินาที...
+                                        </div>
+                                        <div class="progress-bar-bg" style="height: 10px; background: rgba(255,255,255,0.15); border-radius: 6px; overflow: hidden;">
+                                            <div class="progress-bar-fill progress-success" id="qr-auto-pass-fill" style="width: 100%; height: 100%; background: linear-gradient(90deg, #10b981, #38bdf8); transition: width 0.1s linear;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </article>
+        </main>
+
+        <!-- Hidden canvas for resizing camera frame to 320x320 for WASM inputs -->
+        <canvas id="crop-canvas" width="320" height="320" style="display: none;"></canvas>
+        <!-- Hidden canvas for OCR capture -->
+        <canvas id="ocr-canvas" style="display: none;"></canvas>
+
+        <!-- Settings Modal (Gemini API Key Setup) -->
+        <div class="modal-overlay" id="settings-modal" style="display: none;">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h2>🔑 Gemini API Key Settings</h2>
+                    <button class="modal-close-btn" id="btn-close-settings">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="modal-info">
+                        Enter your Gemini API key to enable live AI Open Chat verification. If left blank, the app will run in <strong>Mock LLM Mode</strong> for offline demonstration.
+                    </p>
+                    <div class="form-group">
+                        <label for="gemini-api-key">Gemini API Key</label>
+                        <input type="password" id="gemini-api-key" placeholder="AIzaSy...">
+                    </div>
+                    <div class="key-status-label" id="key-status-label">Mock Mode Active (No Key Saved)</div>
+                </div>
+                <div class="modal-footer">
+                    <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+                    <button id="btn-clear-settings" class="btn btn-secondary">Clear Key</button>
+                </div>
+            </div>
+        </div>
+
+        <footer class="app-footer">
+            <p>Pill-DE Clinical System powered by Tesseract OCR, pill-DE WASM & Gemini 2.5 Flash | Arduino UNO Q</p>
+        </footer>
+    </div>
+
+    <!-- Load jsQR library -->
+    <script src="jsQR.js"></script>
+    <!-- Main Application script -->
+    <script src="app.js?v=8.0"></script>
+</body>
+</html>
